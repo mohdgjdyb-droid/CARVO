@@ -1,0 +1,6 @@
+{
+  "name": "CARVO",
+  "description": "Buy your next car with confidence — vehicle intelligence, AI photo inspection, fair price valuation, and comprehensive health reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

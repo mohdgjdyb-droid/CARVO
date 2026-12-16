@@ -1,0 +1,125 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Brand & Semantic Colors from CARVO Stitch Design */
+  --color-deep-navy: #101828;
+  --color-electric-blue: #2563EB;
+  --color-soft-background: #F5F7FB;
+
+  --color-success: #16A34A;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #DCFCE7;
+  --color-on-success-container: #14532D;
+
+  --color-warning: #D97706;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #78350F;
+
+  --color-danger: #DC2626;
+  --color-on-danger: #FFFFFF;
+  --color-danger-container: #FEE2E2;
+  --color-on-danger-container: #7F1D1D;
+
+  /* Light Theme Surface Tokens */
+  --color-light-primary: #1D4ED8;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #DBEAFE;
+  --color-light-on-primary-container: #1E3A8A;
+
+  --color-light-secondary: #101828;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #E2E8F0;
+  --color-light-on-secondary-container: #0F172A;
+
+  --color-light-background: #F5F7FB;
+  --color-light-on-background: #101828;
+
+  --color-light-surface: #FFFFFF;
+  --color-light-surface-container-low: #F8FAFC;
+  --color-light-surface-container: #F1F5F9;
+  --color-light-surface-container-high: #E2E8F0;
+
+  --color-light-on-surface: #101828;
+  --color-light-on-surface-variant: #475467;
+  --color-light-outline: #667085;
+  --color-light-outline-variant: #E4E7EC;
+
+  /* Dark Theme Surface Tokens */
+  --color-dark-primary: #60A5FA;
+  --color-dark-on-primary: #0F172A;
+  --color-dark-primary-container: #1E3A8A;
+  --color-dark-on-primary-container: #DBEAFE;
+
+  --color-dark-secondary: #E2E8F0;
+  --color-dark-on-secondary: #0F172A;
+  --color-dark-secondary-container: #1D2939;
+  --color-dark-on-secondary-container: #F2F4F7;
+
+  --color-dark-background: #0B1120;
+  --color-dark-on-background: #F8FAFC;
+
+  --color-dark-surface: #101828;
+  --color-dark-surface-container-low: #161F33;
+  --color-dark-surface-container: #1D2939;
+  --color-dark-surface-container-high: #273449;
+
+  --color-dark-on-surface: #F8FAFC;
+  --color-dark-on-surface-variant: #98A2B3;
+  --color-dark-outline: #667085;
+  --color-dark-outline-variant: #293548;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-headline: "Plus Jakarta Sans", sans-serif;
+  --font-title: "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+  --font-label: "DM Sans", sans-serif;
+  --font-mono: "Source Code Pro", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+  }
+
+  .material-symbols-filled {
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  header, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #101828 !important;
+  }
+}
