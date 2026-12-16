@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
@@ -24,7 +25,12 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function parsePort(rawPort: string | undefined): number {
+  const parsed = Number.parseInt(rawPort || '', 10);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 65535 ? parsed : 3000;
+}
+
+const PORT = parsePort(process.env.PORT);
 
 export function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -37,7 +43,12 @@ export function getAiClient(): GoogleGenAI | null {
   });
 }
 
-export function createApp() {
+export interface CreateAppOptions {
+  serveStatic?: boolean;
+  distDir?: string;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   app.set('trust proxy', 1);
 
@@ -166,6 +177,36 @@ export function createApp() {
     createAssistantHandler(getAiClient)
   );
 
+  // Ensure unknown /api/* routes always return structured JSON 404 rather than SPA HTML
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  if (options.serveStatic) {
+    const distPath = options.distDir || path.resolve(__dirname, 'dist');
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    if (!fs.existsSync(indexHtmlPath)) {
+      console.error(
+        `CARVO production build missing at ${indexHtmlPath}. Run "npm run build" before starting production server.`
+      );
+    }
+
+    app.use(express.static(distPath));
+
+    // Express 4 SPA fallback for all non-API GET routes
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/') || req.path === '/api') {
+        next();
+        return;
+      }
+      if (!fs.existsSync(indexHtmlPath)) {
+        res.status(503).send('Application build not found. Run npm run build first.');
+        return;
+      }
+      res.sendFile(indexHtmlPath);
+    });
+  }
+
   app.use(
     (
       err: Error & { status?: number; type?: string },
@@ -183,7 +224,13 @@ export function createApp() {
         res.status(400).json({ error: 'Malformed JSON request body.' });
         return;
       }
-      next(err);
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const safeMsg = getSafeErrorMessage(err, 'Internal server error.');
+      console.error('Unhandled server error:', safeMsg);
+      res.status(500).json({ error: safeMsg });
     }
   );
 
@@ -191,15 +238,10 @@ export function createApp() {
 }
 
 async function startServer() {
-  const app = createApp();
+  const isProd = process.env.NODE_ENV === 'production';
+  const app = createApp({ serveStatic: isProd });
 
-  if (process.env.NODE_ENV === 'production') {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('/{*splat}', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  } else {
+  if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -209,7 +251,9 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CARVO server listening on http://0.0.0.0:${PORT}`);
+    console.log(
+      `CARVO ${isProd ? 'production' : 'development'} server listening on http://0.0.0.0:${PORT}`
+    );
   });
 }
 

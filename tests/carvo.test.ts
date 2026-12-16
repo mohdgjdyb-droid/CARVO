@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import express from 'express';
 import { validateAndNormalizeRegistration } from '../shared/registration.ts';
@@ -872,6 +875,101 @@ test('/api/health reports configuration safely without exposing secrets', async 
     }
   }
 });
+
+test('Express 4 SPA fallback serves index.html on deep routes while /api/* returns JSON 404', async () => {
+  const tmpDist = fs.mkdtempSync(path.join(os.tmpdir(), 'carvo-dist-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDist, 'index.html'),
+      '<!doctype html><html><head><link rel="icon" href="/favicon.svg" /></head><body><div id="root">CARVO</div></body></html>',
+      'utf8'
+    );
+    fs.copyFileSync(path.resolve('public/favicon.svg'), path.join(tmpDist, 'favicon.svg'));
+
+    const app = createApp({ serveStatic: true, distDir: tmpDist });
+    await withServer(app, async (baseUrl) => {
+      const rootRes = await fetch(`${baseUrl}/`);
+      assert.equal(rootRes.status, 200);
+      assert.match(await rootRes.text(), /<div id="root">CARVO<\/div>/);
+
+      const spaRes = await fetch(`${baseUrl}/report/creta-mh12/summary`);
+      assert.equal(spaRes.status, 200);
+      assert.match(await spaRes.text(), /<div id="root">CARVO<\/div>/);
+
+      const favRes = await fetch(`${baseUrl}/favicon.svg`);
+      assert.equal(favRes.status, 200);
+      assert.match(await favRes.text(), /#101828/);
+
+      const api404Res = await fetch(`${baseUrl}/api/non-existent-route`);
+      assert.equal(api404Res.status, 404);
+      const api404Body = await api404Res.json();
+      assert.equal(api404Body.error, 'API endpoint not found.');
+    });
+  } finally {
+    fs.rmSync(tmpDist, { recursive: true, force: true });
+  }
+});
+
+test('Vehicle lookup rejects placeholder or non-HTTPS provider URLs honestly', async () => {
+  const originalUrl = process.env.VEHICLE_DATA_PROVIDER_URL;
+  const originalKey = process.env.VEHICLE_DATA_API_KEY;
+  process.env.VEHICLE_DATA_PROVIDER_URL = 'http://insecure.example.com/vahan';
+  process.env.VEHICLE_DATA_API_KEY = 'MY_VEHICLE_API_KEY';
+
+  try {
+    const res = await lookupVehicleByRegistration('MH 12 TR 4829');
+    assert.equal(res.status, 'provider_unavailable');
+    assert.equal(res.providerConfigured, false);
+  } finally {
+    if (originalUrl !== undefined) process.env.VEHICLE_DATA_PROVIDER_URL = originalUrl;
+    else delete process.env.VEHICLE_DATA_PROVIDER_URL;
+    if (originalKey !== undefined) process.env.VEHICLE_DATA_API_KEY = originalKey;
+    else delete process.env.VEHICLE_DATA_API_KEY;
+  }
+});
+
+test('All JSON AI handlers safely handle markdown-fenced JSON and reject malformed JSON with 502', async () => {
+  let mode: 'fenced' | 'malformed' = 'fenced';
+  const mockAi: AiClientLike = {
+    interactions: {
+      async create() {
+        if (mode === 'malformed') return { output_text: 'not-json-at-all' };
+        return {
+          output_text:
+            '```json\n{"engineCc":"1497 cc","mileageKmpl":"17.4 km/l","seating":5,"bodyType":"Compact SUV","segment":"Compact SUV","typicalExShowroomInr":1200000}\n```',
+        };
+      },
+    },
+  };
+
+  const app = express();
+  app.use(express.json());
+  app.post('/api/vehicle-specs', createVehicleSpecsHandler(() => mockAi));
+  app.post('/api/explain-report', createExplainReportHandler(() => mockAi));
+
+  await withServer(app, async (baseUrl) => {
+    mode = 'fenced';
+    const okRes = await fetch(`${baseUrl}/api/vehicle-specs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ make: 'Hyundai', model: 'Creta', fuelType: 'Petrol' }),
+    });
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.engineCc, '1497 cc');
+
+    mode = 'malformed';
+    const badRes = await fetch(`${baseUrl}/api/explain-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vehicleSummary: '2021 Hyundai Creta', language: 'english' }),
+    });
+    assert.equal(badRes.status, 502);
+    const badBody = await badRes.json();
+    assert.match(badBody.error, /unreadable response format/i);
+  });
+});
+
 
 
 

@@ -44,6 +44,24 @@ async function runAiInteraction(
   }
 }
 
+function parseAiJsonObject(rawText: string): Record<string, unknown> | null {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleaned) return null;
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 export function createInspectPhotoHandler(getClient: () => AiClientLike | null) {
   return async (req: Request, res: Response) => {
     try {
@@ -152,10 +170,8 @@ export function createInspectPhotoHandler(getClient: () => AiClientLike | null) 
         return;
       }
 
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(rawText) as Record<string, unknown>;
-      } catch {
+      const parsed = parseAiJsonObject(rawText);
+      if (!parsed) {
         res.status(502).json({
           error: 'The AI inspector returned an unreadable response format. Please retry.',
         });
@@ -368,7 +384,13 @@ export function createInspectExteriorHandler(getClient: () => AiClientLike | nul
         return;
       }
 
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const parsed = parseAiJsonObject(rawText);
+      if (!parsed) {
+        res.status(502).json({
+          error: 'Exterior AI inspector returned an unreadable response format. Please retry.',
+        });
+        return;
+      }
       const rawFindings = Array.isArray(parsed.findings) ? parsed.findings : [];
       const findings = rawFindings.map((entry) => {
         const f = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
@@ -550,7 +572,13 @@ export function createScanDocumentHandler(getClient: () => AiClientLike | null) 
         return;
       }
 
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const parsed = parseAiJsonObject(rawText);
+      if (!parsed) {
+        res.status(502).json({
+          error: 'Document scanner returned an unreadable response format. Please retry.',
+        });
+        return;
+      }
       const sanitized: Record<string, unknown> = { docType, source: 'gemini_vision' };
 
       for (const [key, val] of Object.entries(parsed)) {
@@ -637,7 +665,13 @@ export function createVehicleSpecsHandler(getClient: () => AiClientLike | null) 
         return;
       }
 
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const parsed = parseAiJsonObject(rawText);
+      if (!parsed) {
+        res.status(502).json({
+          error: 'Vehicle specs lookup returned an unreadable response format. Please retry.',
+        });
+        return;
+      }
       res.json({
         engineCc: sanitizeText(parsed.engineCc, 40) || 'N/A',
         mileageKmpl: sanitizeText(parsed.mileageKmpl, 40) || 'N/A',
@@ -732,7 +766,13 @@ export function createExplainReportHandler(getClient: () => AiClientLike | null)
         return;
       }
 
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
+      const parsed = parseAiJsonObject(rawText);
+      if (!parsed) {
+        res.status(502).json({
+          error: 'AI report explainer returned an unreadable response format. Please retry.',
+        });
+        return;
+      }
       res.json({
         verdictBadge:
           parsed.verdictBadge === 'Safe to Buy' ||

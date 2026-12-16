@@ -59,7 +59,14 @@ export class AuthorizedEnvVehicleProvider implements VehicleDataProvider {
 
   isConfigured(): boolean {
     const { url, apiKey } = this.getConfig();
-    return Boolean(url && apiKey && url.startsWith('https://'));
+    if (!url || !apiKey) return false;
+    if (/^MY_/i.test(apiKey) || /^MY_/i.test(url)) return false;
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+    } catch {
+      return false;
+    }
   }
 
   async lookup(
